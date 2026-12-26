@@ -1,35 +1,168 @@
-name: Test API Contracts Access
 
-on:
-  workflow_dispatch:
+  name: Deploy APIM Contract
 
-permissions:
-  contents: read
+  on:
+    workflow_dispatch:
+      inputs:
+        tag:
+          description: "Tag del contrato aprobado"
+          required: true
+          type: string
 
-jobs:
-  checkout-contracts:
-    runs-on: ubuntu-latest
+        environment:
+          description: "Ambiente de despliegue"
+          required: true
+          type: choice
+          options:
+            - dev
 
-    steps:
-      - name: Checkout APIM Infrastructure
-        uses: actions/checkout@v4
+  permissions:
+    contents: read
 
-      - name: Checkout API Contracts
-        uses: actions/checkout@v4
-        with:
-          repository: luegmy/api-contracts
-          ref: main
-          path: contracts
-          token: ${{ secrets.CONTRACTS_TOKEN }}
+  concurrency:
+    group: deploy-apim
+    cancel-in-progress: false
 
-      - name: Validate API Contracts
-        run: |
-          echo "Available API contracts:"
+  jobs:
+    deploy:
+      runs-on: self-hosted
 
-          find contracts -name "openapi.yaml" -type f
+      environment: ${{ inputs.environment }}
 
-          echo "Validating files..."
+      steps:
+        # 1. Descargar infraestructura APIM
+        - name: Checkout APIM Infrastructure
+          uses: actions/checkout@v4
 
-          find contracts -name "openapi.yaml" -type f -empty -print -quit | grep -q . \
-            && { echo "ERROR: Empty OpenAPI contract found"; exit 1; } \
-            || echo "All contracts have content"
+        # 2. Validar herramientas del runner
+        - name: Validate tools
+          run: |
+            set -e
+            jq --version
+            locally version
+
+        # 3. Obtener nombre del servicio desde el tag
+        - name: Extract service from tag
+          id: contract
+          shell: bash
+          env:
+            TAG: ${{ inputs.tag }}
+          run: |
+            if [[ ! "$TAG" =~ ^(.+)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+              echo "ERROR: Invalid contract tag: $TAG"
+              exit 1
+            fi
+            
+            SERVICE="${BASH_REMATCH[1]}"
+            
+            echo "service=$SERVICE" >> "$GITHUB_OUTPUT"
+            
+            echo "Service: $SERVICE"
+            echo "Tag: $TAG"
+
+        # 4. Descargar contrato versionado
+        - name: Checkout API Contracts
+          uses: actions/checkout@v4
+          with:
+            repository: luegmy/api-contracts
+            ref: ${{ inputs.tag }}
+            path: contracts
+            token: ${{ secrets.CONTRACTS_TOKEN }}
+
+        # 5. Validar archivos de entrada
+        - name: Validate deployment files
+          env:
+            SERVICE: ${{ steps.contract.outputs.service }}
+            ENVIRONMENT: ${{ inputs.environment }}
+          run: |
+            set -e
+            
+            CONTRACT="contracts/${SERVICE}/openapi.yaml"
+            CONFIG="parameters/${ENVIRONMENT}.json"
+            POLICY="policies/rate-limit.xml"
+            
+            test -f "$CONTRACT" || {
+              echo "ERROR: Contract not found: $CONTRACT"
+              exit 1
+            }
+            
+            test -f "$CONFIG" || {
+              echo "ERROR: Configuration not found: $CONFIG"
+              exit 1
+            }
+            
+            test -f "$POLICY" || {
+              echo "ERROR: Policy not found: $POLICY"
+              exit 1
+            }
+            
+            jq -e --arg env "$ENVIRONMENT" '
+              .environment == $env and
+              (.apimServiceName | type == "string" and length > 0) and
+              (.backendUrl | type == "string" and length > 0)
+            ' "$CONFIG" > /dev/null
+            
+            echo "All deployment files validated."
+
+        # 6. Generar parámetros ARM
+        - name: Generate APIM parameters
+          env:
+            SERVICE: ${{ steps.contract.outputs.service }}
+            ENVIRONMENT: ${{ inputs.environment }}
+          run: |
+            set -e
+            
+            jq -n \
+              --slurpfile config "parameters/${ENVIRONMENT}.json" \
+              --rawfile spec "contracts/${SERVICE}/openapi.yaml" \
+              --rawfile policy "policies/rate-limit.xml" \
+              --arg apiId "$SERVICE" \
+              '{
+                "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+                "contentVersion": "1.0.0.0",
+                "parameters": {
+                  "apimServiceName": {
+                    "value": $config[0].apimServiceName
+                  },
+                  "apiId": {
+                    "value": $apiId
+                  },
+                  "apiPath": {
+                    "value": ""
+                  },
+                  "backendUrl": {
+                    "value": $config[0].backendUrl
+                  },
+                  "openApiSpec": {
+                    "value": $spec
+                  },
+                  "policyXml": {
+                    "value": $policy
+                  }
+                }
+              }' > "parameters/${ENVIRONMENT}.generated.json"
+            
+            echo "Generated parameters:"
+            jq '{
+              parameters: (
+                .parameters | with_entries(
+                  if .key == "openApiSpec" or .key == "policyXml"
+                  then .value.value = "[CONTENT OMITTED]"
+                  else .
+                  end
+                )
+              )
+            }' "parameters/${ENVIRONMENT}.generated.json"
+
+        # 7. Desplegar APIM
+        - name: Deploy APIM
+          env:
+            ENVIRONMENT: ${{ inputs.environment }}
+          run: |
+            set -e
+            
+            locally deploy \
+              --resource-group gage-apim-rg \
+              --deployment auth-product \
+              --parameters "parameters/${ENVIRONMENT}.generated.json" \
+              templates/apim.json
