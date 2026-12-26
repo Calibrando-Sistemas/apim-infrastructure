@@ -1,0 +1,29 @@
+
+name: Test API Contracts Access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkout-contracts:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout APIM Infrastructure
+        uses: actions/checkout@v4
+
+      - name: Checkout API Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: GAGE/api-contracts
+          ref: main
+          path: contracts
+          token: ${{ secrets.CONTRACTS_TOKEN }}
+
+      - name: List API Contracts
+        run: |
+          echo "Contracts downloaded:"
+          find contracts -maxdepth 3 -type f
