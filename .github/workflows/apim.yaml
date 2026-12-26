@@ -18,7 +18,7 @@ jobs:
       - name: Checkout API Contracts
         uses: actions/checkout@v4
         with:
-          repository: GAGE/api-contracts
+          repository: luegmy/api-contracts
           ref: main
           path: contracts
           token: ${{ secrets.CONTRACTS_TOKEN }}
