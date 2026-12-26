@@ -13,6 +13,12 @@
     "apiPath": {
       "type": "string"
     },
+    "apiDisplayName": {
+      "type": "string"
+    },
+    "apiDescription": {
+      "type": "string"
+    },
     "backendUrl": {
       "type": "string"
     },
@@ -46,8 +52,8 @@
         "[resourceId('Microsoft.ApiManagement/service', parameters('apimServiceName'))]"
       ],
       "properties": {
-        "displayName": "Auth Service API",
-        "description": "API de autenticación y autorización",
+        "displayName": "[parameters('apiDisplayName')]",
+        "description": "[parameters('apiDescription')]",
         "path": "[parameters('apiPath')]",
         "protocols": [
           "https"

@@ -1,5 +1,5 @@
 {
   "apimServiceName": "gage-apim",
   "environment": "dev",
-  "backendUrl": "http://172.28.128.84"
+  "gatewayUrl": "https://api.gage.com"
 }
