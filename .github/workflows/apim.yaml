@@ -1,4 +1,3 @@
-
 name: Test API Contracts Access
 
 on:
@@ -23,7 +22,14 @@ jobs:
           path: contracts
           token: ${{ secrets.CONTRACTS_TOKEN }}
 
-      - name: List API Contracts
+      - name: Validate API Contracts
         run: |
-          echo "Contracts downloaded:"
-          find contracts -maxdepth 3 -type f
+          echo "Available API contracts:"
+
+          find contracts -name "openapi.yaml" -type f
+
+          echo "Validating files..."
+
+          find contracts -name "openapi.yaml" -type f -empty -print -quit | grep -q . \
+            && { echo "ERROR: Empty OpenAPI contract found"; exit 1; } \
+            || echo "All contracts have content"
