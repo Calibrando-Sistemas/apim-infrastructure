@@ -34,7 +34,7 @@ jobs:
       - name: Checkout approved API contract
         uses: actions/checkout@v4
         with:
-          repository: luegmy/api-contracts
+          repository: Calibrando-Sistemas/api-contracts
           ref: ${{ inputs.tag }}
           path: contracts
           token: ${{ secrets.CONTRACTS_TOKEN }}
