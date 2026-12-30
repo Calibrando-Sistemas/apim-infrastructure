@@ -31,27 +31,9 @@
   },
   "resources": [
     {
-      "type": "Microsoft.ApiManagement/service",
-      "apiVersion": "2024-05-01",
-      "name": "[parameters('apimServiceName')]",
-      "location": "berlin",
-      "sku": {
-        "name": "Developer",
-        "capacity": 1
-      },
-      "properties": {
-        "publisherEmail": "admin@gage.local",
-        "publisherName": "GAGE",
-        "hostnameConfigurations": ["api.gage.com"]
-      }
-    },
-    {
       "type": "Microsoft.ApiManagement/service/apis",
       "apiVersion": "2024-05-01",
       "name": "[format('{0}/{1}', parameters('apimServiceName'), parameters('apiId'))]",
-      "dependsOn": [
-        "[resourceId('Microsoft.ApiManagement/service', parameters('apimServiceName'))]"
-      ],
       "properties": {
         "displayName": "[parameters('apiDisplayName')]",
         "description": "[parameters('apiDescription')]",
@@ -69,7 +51,6 @@
       "apiVersion": "2024-05-01",
       "name": "[format('{0}/{1}/policy', parameters('apimServiceName'), parameters('apiId'))]",
       "dependsOn": [
-        "[resourceId('Microsoft.ApiManagement/service', parameters('apimServiceName'))]",
         "[resourceId('Microsoft.ApiManagement/service/apis', parameters('apimServiceName'), parameters('apiId'))]"
       ],
       "properties": {
@@ -81,9 +62,6 @@
       "type": "Microsoft.ApiManagement/service/products",
       "apiVersion": "2024-05-01",
       "name": "[format('{0}/auth-product', parameters('apimServiceName'))]",
-      "dependsOn": [
-        "[resourceId('Microsoft.ApiManagement/service', parameters('apimServiceName'))]"
-      ],
       "properties": {
         "displayName": "Auth Product",
         "description": "Producto para consumir Auth Service API",
@@ -105,9 +83,6 @@
       "type": "Microsoft.ApiManagement/service/subscriptions",
       "apiVersion": "2024-05-01",
       "name": "[format('{0}/auth-client-subscription', parameters('apimServiceName'))]",
-      "dependsOn": [
-        "[resourceId('Microsoft.ApiManagement/service/products', parameters('apimServiceName'), 'auth-product')]"
-      ],
       "properties": {
         "displayName": "Auth Client Subscription",
         "scope": "[format('/products/{0}', 'auth-product')]",
