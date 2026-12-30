@@ -41,7 +41,8 @@
       },
       "properties": {
         "publisherEmail": "admin@gage.local",
-        "publisherName": "GAGE"
+        "publisherName": "GAGE",
+        "hostnameConfigurations": ["api.gage.com"]
       }
     },
     {

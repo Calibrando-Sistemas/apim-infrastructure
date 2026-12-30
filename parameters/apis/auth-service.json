@@ -1,7 +1,7 @@
 {
   "apiId": "auth-service-v1",
   "apiPath": "auth-service-v1/auth-service/v1",
-  "backendUrl": "http://locallyingress.gage.com",
+  "backendUrl": "http://locallyingress.gage.com/auth-service/v1",
   "apiDisplayName": "Auth Service API",
   "apiDescription": "API de autenticación y autorización"
 }
